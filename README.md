@@ -1,10 +1,10 @@
-# Chatbot de Atendimento - Projeto 13
+﻿# Chatbot de Atendimento - Projeto 13
 
 ## Descrição
 Chatbot de atendimento com módulos de **Atendimento Automatizado e Integração com APIs**.
 
 ## Tecnologias
-- **Frontend:** React 18 + Bootstrap 5 (interface de chat)
+- **Frontend:** React 18 + CSS próprio (interface de chat)
 - **Backend:** Node.js + Express + MongoDB (Mongoose) ou Python + Rasa/Django
 - **API:** RESTful / Webhooks / Integrações com WhatsApp/Telegram/Slack
 - **Testes:** Jest + Supertest
