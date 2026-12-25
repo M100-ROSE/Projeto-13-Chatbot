@@ -12,7 +12,7 @@ const conversationSchema = new mongoose.Schema({
   },
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: ['User'],
+    ref: 'User',
     required: [true, 'Usuário associado à conversa'],
   },
   createdAt: {
