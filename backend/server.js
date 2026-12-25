@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -15,7 +15,7 @@ app.use(morgan('dev'));
 app.use(express.json());
 
 // Conexão com banco de dados
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/erp_db')
+mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/chatbot_db')
   .then(() => console.log('✅ Conectado ao MongoDB'))
   .catch((err) => console.error('❌ Erro ao conectar ao MongoDB:', err));
 
