@@ -1,13 +1,11 @@
-const express = require('express');
-const router = express.Router();
-const { getAll, getById, create, update, remove, updateStock } = require('../controllers/estoqueController');
 const authMiddleware = require('../middleware/auth');
+const estoqueController = require('../controllers/estoqueController');
 
-router.get('/', authMiddleware, getAll);
-router.get('/:id', authMiddleware, getById);
-router.post('/', authMiddleware, create);
-router.put('/:id', authMiddleware, update);
-router.delete('/:id', authMiddleware, remove);
-router.put('/:id/stock', authMiddleware, updateStock);
-
-module.exports = router;
+module.exports = function registerEstoqueRoutes(router, base = '') {
+  router.get(base, authMiddleware, estoqueController.getAll);
+  router.get(`${base}/:id`, authMiddleware, estoqueController.getById);
+  router.post(base, authMiddleware, estoqueController.create);
+  router.put(`${base}/:id`, authMiddleware, estoqueController.update);
+  router.delete(`${base}/:id`, authMiddleware, estoqueController.remove);
+  router.put(`${base}/:id/stock`, authMiddleware, estoqueController.updateStock);
+};

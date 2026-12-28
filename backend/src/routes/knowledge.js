@@ -1,11 +1,14 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { postKnowledge, getKnowledge } = require('../controllers/knowledgeBaseController');
+const {
+  postKnowledge,
+  getKnowledge,
+  updateKnowledge,
+  removeKnowledge,
+} = require('../controllers/knowledgeBaseController');
 
-router.use(authMiddleware);
-
-router.post('/', postKnowledge);
-router.get('/', getKnowledge);
-
-module.exports = router;
+module.exports = function registerKnowledgeRoutes(router, base = '') {
+  router.get(base, authMiddleware, getKnowledge);
+  router.post(base, authMiddleware, postKnowledge);
+  router.put(`${base}/:id`, authMiddleware, updateKnowledge);
+  router.delete(`${base}/:id`, authMiddleware, removeKnowledge);
+};

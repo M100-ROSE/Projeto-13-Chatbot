@@ -1,104 +1,151 @@
 const Inventory = require('../models/inventoryModel');
+const { isValidObjectId, handleError } = require('../utils/http');
 
-// GET /api/estoque - Listar todos os itens
-exports.getAll = async (req, res) => {
+const INVENTORY_FIELDS = [
+  'name',
+  'sku',
+  'quantity',
+  'minQuantity',
+  'maxQuantity',
+  'unit',
+  'category',
+  'price',
+  'supplier',
+  'status',
+];
+
+function pick(source, fields) {
+  const result = {};
+  fields.forEach((field) => {
+    if (source && source[field] !== undefined) {
+      result[field] = source[field];
+    }
+  });
+  return result;
+}
+
+exports.getAll = async (ctx) => {
   try {
-    const { category, lowStock } = req.query;
-    
-    let query = {};
-    if (category) {
-      query.category = category;
-    }
-    
+    const { category, lowStock } = ctx.query || {};
+    const query = {};
+    if (category) query.category = category;
+
     const inventories = await Inventory.find(query).sort({ name: 1 });
-    
-    // Filtrar itens com estoque baixo se solicitado
-    let filtered = inventories;
-    if (lowStock === 'true') {
-      filtered = inventories.filter(item => item.quantity <= item.minQuantity);
-    }
-    
-    res.json(filtered);
+    ctx.body = lowStock === 'true'
+      ? inventories.filter((item) => item.quantity <= item.minQuantity)
+      : inventories;
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar itens' });
+    handleError(ctx, error, 'Erro ao listar itens');
   }
 };
 
-// GET /api/estoque/:id - Buscar item por ID
-exports.getById = async (req, res) => {
+exports.getById = async (ctx) => {
   try {
-    const { id } = req.params;
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
+    }
     const item = await Inventory.findById(id);
     if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+      ctx.status = 404;
+      ctx.body = { error: 'Item não encontrado' };
+      return;
     }
-    res.json(item);
+    ctx.body = item;
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar item' });
+    handleError(ctx, error, 'Erro ao buscar item');
   }
 };
 
-// POST /api/estoque - Criar item
-exports.create = async (req, res) => {
+exports.create = async (ctx) => {
   try {
-    const itemData = req.body;
-    const item = new Inventory(itemData);
+    const item = new Inventory(pick(ctx.request.body, INVENTORY_FIELDS));
     const saved = await item.save();
-    res.status(201).json(saved);
+    ctx.status = 201;
+    ctx.body = saved;
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    handleError(ctx, error, 'Erro ao criar item');
   }
 };
 
-// PUT /api/estoque/:id - Atualizar item
-exports.update = async (req, res) => {
+exports.update = async (ctx) => {
   try {
-    const { id } = req.params;
-    const updateData = req.body;
-    const item = await Inventory.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
-    if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
     }
-    res.json(item);
+    const item = await Inventory.findByIdAndUpdate(
+      id,
+      pick(ctx.request.body, INVENTORY_FIELDS),
+      { new: true, runValidators: true }
+    );
+    if (!item) {
+      ctx.status = 404;
+      ctx.body = { error: 'Item não encontrado' };
+      return;
+    }
+    ctx.body = item;
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    handleError(ctx, error, 'Erro ao atualizar item');
   }
 };
 
-// DELETE /api/estoque/:id - Remover item
-exports.remove = async (req, res) => {
+exports.remove = async (ctx) => {
   try {
-    const { id } = req.params;
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
+    }
     const item = await Inventory.findByIdAndDelete(id);
     if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+      ctx.status = 404;
+      ctx.body = { error: 'Item não encontrado' };
+      return;
     }
-    res.json({ message: 'Item removido com sucesso' });
+    ctx.body = { message: 'Item removido com sucesso' };
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover item' });
+    handleError(ctx, error, 'Erro ao remover item');
   }
 };
 
-// PUT /api/estoque/:id/stock - Atualizar estoque (entrada/saída)
-exports.updateStock = async (req, res) => {
+exports.updateStock = async (ctx) => {
   try {
-    const { id } = req.params;
-    const { quantity } = req.body;
-    
-    if (quantity === undefined) {
-      return res.status(400).json({ error: 'Quantidade é obrigatória' });
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
     }
-    
+    const { quantity } = ctx.request.body || {};
+    if (quantity === undefined || quantity === null || quantity === '') {
+      ctx.status = 400;
+      ctx.body = { error: 'Quantidade é obrigatória' };
+      return;
+    }
+    const numericQuantity = Number(quantity);
+    if (!Number.isFinite(numericQuantity) || numericQuantity < 0) {
+      ctx.status = 400;
+      ctx.body = { error: 'Quantidade deve ser um número não negativo' };
+      return;
+    }
+
     const item = await Inventory.findById(id);
     if (!item) {
-      return res.status(404).json({ error: 'Item não encontrado' });
+      ctx.status = 404;
+      ctx.body = { error: 'Item não encontrado' };
+      return;
     }
-    
-    item.quantity = quantity;
+
+    item.quantity = numericQuantity;
     item.lastStockUpdate = new Date();
-    const saved = await item.save();
-    res.json(saved);
+    ctx.body = await item.save();
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao atualizar estoque' });
+    handleError(ctx, error, 'Erro ao atualizar estoque');
   }
 };

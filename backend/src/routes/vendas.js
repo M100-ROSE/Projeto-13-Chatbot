@@ -1,8 +1,5 @@
-const express = require('express');
-const router = express.Router();
-
-router.get('/', (req, res) => {
-  res.json({ message: 'Endpoint vendas placeholder' });
-});
-
-module.exports = router;
+module.exports = function registerVendasRoutes(router, base = '') {
+  router.get(base, async (ctx) => {
+    ctx.body = { message: 'Endpoint vendas placeholder' };
+  });
+};

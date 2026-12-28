@@ -1,12 +1,16 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { sendMessage, getMessages, getByConversation } = require('../controllers/messageController');
+const {
+  sendMessage,
+  getMessages,
+  getByConversation,
+  updateMessage,
+  removeMessage,
+} = require('../controllers/messageController');
 
-router.use(authMiddleware);
-
-router.post('/', sendMessage);
-router.get('/', getMessages);
-router.get('/:conversationId', getByConversation);
-
-module.exports = router;
+module.exports = function registerMessageRoutes(router, base = '') {
+  router.get(base, authMiddleware, getMessages);
+  router.post(base, authMiddleware, sendMessage);
+  router.get(`${base}/:conversationId`, authMiddleware, getByConversation);
+  router.put(`${base}/:id`, authMiddleware, updateMessage);
+  router.delete(`${base}/:id`, authMiddleware, removeMessage);
+};

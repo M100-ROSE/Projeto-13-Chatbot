@@ -1,11 +1,14 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { postIntents, getIntents } = require('../controllers/intentController');
+const {
+  postIntents,
+  getIntents,
+  updateIntent,
+  removeIntent,
+} = require('../controllers/intentController');
 
-router.use(authMiddleware);
-
-router.post('/', postIntents);
-router.get('/', getIntents);
-
-module.exports = router;
+module.exports = function registerIntentRoutes(router, base = '') {
+  router.get(base, authMiddleware, getIntents);
+  router.post(base, authMiddleware, postIntents);
+  router.put(`${base}/:id`, authMiddleware, updateIntent);
+  router.delete(`${base}/:id`, authMiddleware, removeIntent);
+};

@@ -1,85 +1,112 @@
 ﻿const User = require('../models/userModel');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { getJwtSecret } = require('../utils/jwtSecret');
+const { handleError } = require('../utils/http');
 
-exports.login = async (req, res) => {
+function signToken(user) {
+  return jwt.sign(
+    { id: user._id.toString(), role: user.role },
+    getJwtSecret(),
+    { expiresIn: '1h' }
+  );
+}
+
+function publicUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
+}
+
+exports.login = async (ctx) => {
   try {
-    const { email, password } = req.body;
-    
-    // Buscar usuário pelo e-mail
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ error: 'Credenciais inválidas' });
+    const { email, password } = ctx.request.body || {};
+
+    if (!email || !password) {
+      ctx.status = 400;
+      ctx.body = { error: 'E-mail e senha são obrigatórios' };
+      return;
     }
-    
-    // Verificar senha
+
+    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+    if (!user) {
+      ctx.status = 401;
+      ctx.body = { error: 'Credenciais inválidas' };
+      return;
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Credenciais inválidas' });
+      ctx.status = 401;
+      ctx.body = { error: 'Credenciais inválidas' };
+      return;
     }
-    
-    // Gerar token JWT
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      (process.env.JWT_SECRET || 'dev-secret-portfolio'),
-      { expiresIn: '1h' }
-    );
-    
-    res.json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-    });
+
+    ctx.body = {
+      token: signToken(user),
+      user: publicUser(user),
+    };
   } catch (error) {
-    res.status(500).json({ error: 'Erro interno do servidor' });
+    if (error && error.message === 'JWT_SECRET não configurado') {
+      ctx.status = 500;
+      ctx.body = { error: error.message };
+      return;
+    }
+    ctx.status = 500;
+    ctx.body = { error: 'Erro interno do servidor' };
   }
 };
 
-exports.register = async (req, res) => {
+exports.register = async (ctx) => {
   try {
-    const { name, email, password, role } = req.body;
-    
-    // Verificar se o e-mail já existe
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ error: 'E-mail já cadastrado' });
+    const { name, email, password, role } = ctx.request.body || {};
+
+    if (!name || !email || !password) {
+      ctx.status = 400;
+      ctx.body = { error: 'Nome, e-mail e senha são obrigatórios' };
+      return;
     }
-    
-    // Criptografar senha
+
+    if (String(password).length < 6) {
+      ctx.status = 400;
+      ctx.body = { error: 'Senha precisa ter ao menos 6 caracteres' };
+      return;
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      ctx.status = 400;
+      ctx.body = { error: 'E-mail já cadastrado' };
+      return;
+    }
+
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
-    
-    // Criar novo usuário
+
     const user = new User({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       role: role || 'funcionario',
     });
-    
+
     await user.save();
-    
-    // Gerar token
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      (process.env.JWT_SECRET || 'dev-secret-portfolio'),
-      { expiresIn: '1h' }
-    );
-    
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-    });
+
+    ctx.status = 201;
+    ctx.body = {
+      token: signToken(user),
+      user: publicUser(user),
+    };
   } catch (error) {
-    res.status(500).json({ error: 'Erro interno do servidor' });
+    if (error && error.message === 'JWT_SECRET não configurado') {
+      ctx.status = 500;
+      ctx.body = { error: error.message };
+      return;
+    }
+    handleError(ctx, error, 'Erro interno do servidor');
   }
 };

@@ -1,21 +1,38 @@
 ﻿const jwt = require('jsonwebtoken');
+const { getJwtSecret } = require('../utils/jwtSecret');
 
-const authMiddleware = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  
+module.exports = async (ctx, next) => {
+  const authHeader = ctx.headers.authorization;
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Token não fornecido' });
+    ctx.status = 401;
+    ctx.body = { error: 'Token não fornecido' };
+    return;
   }
-  
-  const token = authHeader.split(' ')[1];
-  
-  try {
-    const decoded = jwt.verify(token, (process.env.JWT_SECRET || 'dev-secret-portfolio'));
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Token inválido ou expirado' });
-  }
-};
 
-module.exports = authMiddleware;
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    ctx.status = 401;
+    ctx.body = { error: 'Token não fornecido' };
+    return;
+  }
+
+  let secret;
+  try {
+    secret = getJwtSecret();
+  } catch (error) {
+    ctx.status = 500;
+    ctx.body = { error: 'JWT_SECRET não configurado' };
+    return;
+  }
+
+  try {
+    ctx.user = jwt.verify(token, secret);
+  } catch (error) {
+    ctx.status = 401;
+    ctx.body = { error: 'Token inválido ou expirado' };
+    return;
+  }
+
+  await next();
+};
