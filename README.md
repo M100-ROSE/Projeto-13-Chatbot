@@ -5,9 +5,9 @@ Chatbot de atendimento com módulos de **Atendimento Automatizado e Integração
 
 ## Tecnologias
 - **Frontend:** React 18 + CSS próprio (interface de chat)
-- **Backend:** Node.js + Express + MongoDB (Mongoose) ou Python + Rasa/Django
+- **Backend:** Node.js + Koa + MongoDB (Mongoose)
 - **API:** RESTful / Webhooks / Integrações com WhatsApp/Telegram/Slack
-- **Testes:** Jest + Supertest
+- **Testes:** Jest
 
 ## Estrutura do Projeto
 ```
