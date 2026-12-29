@@ -1,4 +1,5 @@
 const authMiddleware = require('../middleware/auth');
+const { requireRole } = require('../middleware/roles');
 const {
   getAll,
   getById,
@@ -7,10 +8,14 @@ const {
   remove,
 } = require('../controllers/conversationController');
 
+const canRead = [authMiddleware, requireRole('admin', 'gerente', 'funcionario', 'cliente')];
+const canWrite = [authMiddleware, requireRole('admin', 'gerente', 'funcionario')];
+const canDelete = [authMiddleware, requireRole('admin', 'gerente')];
+
 module.exports = function registerConversationRoutes(router, base = '') {
-  router.get(base, authMiddleware, getAll);
-  router.get(`${base}/:id`, authMiddleware, getById);
-  router.post(base, authMiddleware, create);
-  router.put(`${base}/:id`, authMiddleware, update);
-  router.delete(`${base}/:id`, authMiddleware, remove);
+  router.get(base, ...canRead, getAll);
+  router.get(`${base}/:id`, ...canRead, getById);
+  router.post(base, ...canWrite, create);
+  router.put(`${base}/:id`, ...canWrite, update);
+  router.delete(`${base}/:id`, ...canDelete, remove);
 };

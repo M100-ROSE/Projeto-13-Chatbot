@@ -2,7 +2,8 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { getJwtSecret } = require('../utils/jwtSecret');
-const { handleError } = require('../utils/http');
+const { handleError, isValidObjectId } = require('../utils/http');
+const { ROLES } = require('../middleware/roles');
 
 function signToken(user) {
   return jwt.sign(
@@ -62,7 +63,7 @@ exports.login = async (ctx) => {
 
 exports.register = async (ctx) => {
   try {
-    const { name, email, password, role } = ctx.request.body || {};
+    const { name, email, password } = ctx.request.body || {};
 
     if (!name || !email || !password) {
       ctx.status = 400;
@@ -91,7 +92,8 @@ exports.register = async (ctx) => {
       name,
       email: normalizedEmail,
       password: hashedPassword,
-      role: role || 'funcionario',
+      // Cadastro público sempre cria o usuário com o papel de menor acesso.
+      role: 'cliente',
     });
 
     await user.save();
@@ -108,5 +110,40 @@ exports.register = async (ctx) => {
       return;
     }
     handleError(ctx, error, 'Erro interno do servidor');
+  }
+};
+
+exports.listUsers = async (ctx) => {
+  try {
+    const users = await User.find({}).select('-password').sort({ createdAt: 1 });
+    ctx.body = users;
+  } catch (error) {
+    handleError(ctx, error, 'Erro ao listar usuários');
+  }
+};
+
+exports.updateUserRole = async (ctx) => {
+  try {
+    const { id } = ctx.params || {};
+    const { role } = ctx.request.body || {};
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
+    }
+    if (!ROLES.includes(role)) {
+      ctx.status = 400;
+      ctx.body = { error: 'Papel inválido' };
+      return;
+    }
+    const user = await User.findByIdAndUpdate(id, { role }, { new: true, runValidators: true }).select('-password');
+    if (!user) {
+      ctx.status = 404;
+      ctx.body = { error: 'Usuário não encontrado' };
+      return;
+    }
+    ctx.body = publicUser(user);
+  } catch (error) {
+    handleError(ctx, error, 'Erro ao atualizar papel do usuário');
   }
 };

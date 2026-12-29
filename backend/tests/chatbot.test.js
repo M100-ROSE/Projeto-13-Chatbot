@@ -87,12 +87,13 @@ describe('Chatbot - Estrutura e modelos', () => {
   });
 });
 
-const describeIntegration = process.env.MONGO_URI ? describe : describe.skip;
-
-describeIntegration('Chatbot - API com MongoDB', () => {
+describe('Chatbot - API com MongoDB', () => {
   const mongoose = require('mongoose');
   const { createApp, connectDb } = require('../server');
+  const { createAdmin } = require('../scripts/create-admin');
+  const { startMongo } = require('./helpers/mongo');
 
+  let mongo;
   let server;
   let baseUrl;
   let token;
@@ -119,16 +120,26 @@ describeIntegration('Chatbot - API com MongoDB', () => {
 
   beforeAll(async () => {
     process.env.JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
-    await connectDb(process.env.MONGO_URI);
+    mongo = await startMongo();
+    await connectDb(mongo.uri);
     await mongoose.connection.dropDatabase();
+    await createAdmin({ name: 'Admin Teste', email: 'admin@teste.com', password: 'senha123' });
     const app = createApp();
     server = await listen(app);
     baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const login = await request('POST', '/api/auth/login', {
+      authToken: null,
+      payload: { email: 'admin@teste.com', password: 'senha123' },
+    });
+    expect(login.statusCode).toBe(200);
+    token = login.result.token;
+    userId = login.result.user.id;
   });
 
   afterAll(async () => {
     if (server) await closeServer(server);
     await mongoose.disconnect();
+    if (mongo) await mongo.stop();
   });
 
   it('registra, autentica e rejeita credenciais inválidas', async () => {
@@ -149,8 +160,7 @@ describeIntegration('Chatbot - API com MongoDB', () => {
     });
     expect(registered.statusCode).toBe(201);
     expect(registered.result.token).toBeTruthy();
-    token = registered.result.token;
-    userId = registered.result.user.id;
+    expect(registered.result.user.role).toBe('cliente');
 
     const duplicate = await request('POST', '/api/auth/register', {
       authToken: null,
@@ -170,6 +180,43 @@ describeIntegration('Chatbot - API com MongoDB', () => {
     });
     expect(login.statusCode).toBe(200);
     expect(login.result.token).toBeTruthy();
+  });
+
+  it('nega acesso por papel e só admin altera papéis', async () => {
+    const registered = await request('POST', '/api/auth/register', {
+      authToken: null,
+      payload: {
+        name: 'Cliente Invasor',
+        email: 'invasor@teste.com',
+        password: 'senha123',
+        role: 'admin',
+      },
+    });
+    expect(registered.statusCode).toBe(201);
+    expect(registered.result.user.role).toBe('cliente');
+    const clienteToken = registered.result.token;
+    const clienteId = registered.result.user.id;
+
+    expect((await request('GET', '/api/intencoes', { authToken: clienteToken })).statusCode).toBe(403);
+    expect((await request('GET', '/api/conhecimento', { authToken: clienteToken })).statusCode).toBe(200);
+    expect((await request('GET', '/api/mensagens', { authToken: clienteToken })).statusCode).toBe(200);
+    const blockedCreate = await request('POST', '/api/intencoes', {
+      authToken: clienteToken,
+      payload: { intent: 'x', description: 'y', examples: ['oi'] },
+    });
+    expect(blockedCreate.statusCode).toBe(403);
+
+    const selfPromote = await request('PUT', `/api/auth/users/${clienteId}/role`, {
+      authToken: clienteToken,
+      payload: { role: 'admin' },
+    });
+    expect(selfPromote.statusCode).toBe(403);
+
+    const adminPromote = await request('PUT', `/api/auth/users/${clienteId}/role`, {
+      payload: { role: 'funcionario' },
+    });
+    expect(adminPromote.statusCode).toBe(200);
+    expect(adminPromote.result.role).toBe('funcionario');
   });
 
   it('executa CRUD de conversas', async () => {
