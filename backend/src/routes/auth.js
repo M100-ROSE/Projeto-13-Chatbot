@@ -1,8 +1,12 @@
-const express = require('express');
-const router = express.Router();
 const authController = require('../controllers/authController');
+const authMiddleware = require('../middleware/auth');
+const { requireRole } = require('../middleware/roles');
 
-router.post('/register', authController.register);
-router.post('/login', authController.login);
+module.exports = function registerAuthRoutes(router, base = '') {
+  router.post(`${base}/register`, authController.register);
+  router.post(`${base}/login`, authController.login);
 
-module.exports = router;
+  // Gerenciamento de papéis exclusivo de administradores.
+  router.get(`${base}/users`, authMiddleware, requireRole('admin'), authController.listUsers);
+  router.put(`${base}/users/:id/role`, authMiddleware, requireRole('admin'), authController.updateUserRole);
+};

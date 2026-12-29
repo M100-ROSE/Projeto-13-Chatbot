@@ -1,21 +1,78 @@
 const Knowledge = require('../models/knowledgeBaseModel');
+const { isValidObjectId, handleError } = require('../utils/http');
 
-exports.postKnowledge = async (req, res) => {
+const KNOWLEDGE_FIELDS = ['question', 'answer', 'category'];
+
+function pick(source, fields) {
+  const result = {};
+  fields.forEach((field) => {
+    if (source && source[field] !== undefined) {
+      result[field] = source[field];
+    }
+  });
+  return result;
+}
+
+exports.postKnowledge = async (ctx) => {
   try {
-    const { question, answer, category } = req.body;
-    const doc = new Knowledge({ question, answer, category });
+    const doc = new Knowledge(pick(ctx.request.body, KNOWLEDGE_FIELDS));
     const saved = await doc.save();
-    res.status(201).json(saved);
+    ctx.status = 201;
+    ctx.body = saved;
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    handleError(ctx, error, 'Erro ao criar conhecimento');
   }
 };
 
-exports.getKnowledge = async (req, res) => {
+exports.getKnowledge = async (ctx) => {
   try {
     const knowledge = await Knowledge.find().sort({ createdAt: -1 });
-    res.json(knowledge);
+    ctx.body = knowledge;
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar conhecimento' });
+    handleError(ctx, error, 'Erro ao listar conhecimento');
+  }
+};
+
+exports.updateKnowledge = async (ctx) => {
+  try {
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
+    }
+    const updated = await Knowledge.findByIdAndUpdate(
+      id,
+      pick(ctx.request.body, KNOWLEDGE_FIELDS),
+      { new: true, runValidators: true }
+    );
+    if (!updated) {
+      ctx.status = 404;
+      ctx.body = { error: 'Conhecimento não encontrado' };
+      return;
+    }
+    ctx.body = updated;
+  } catch (error) {
+    handleError(ctx, error, 'Erro ao atualizar conhecimento');
+  }
+};
+
+exports.removeKnowledge = async (ctx) => {
+  try {
+    const { id } = ctx.params;
+    if (!isValidObjectId(id)) {
+      ctx.status = 400;
+      ctx.body = { error: 'ID inválido' };
+      return;
+    }
+    const removed = await Knowledge.findByIdAndDelete(id);
+    if (!removed) {
+      ctx.status = 404;
+      ctx.body = { error: 'Conhecimento não encontrado' };
+      return;
+    }
+    ctx.body = { message: 'Conhecimento removido com sucesso' };
+  } catch (error) {
+    handleError(ctx, error, 'Erro ao remover conhecimento');
   }
 };

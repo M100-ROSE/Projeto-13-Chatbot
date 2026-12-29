@@ -1,11 +1,19 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { postIntents, getIntents } = require('../controllers/intentController');
+const { requireRole } = require('../middleware/roles');
+const {
+  postIntents,
+  getIntents,
+  updateIntent,
+  removeIntent,
+} = require('../controllers/intentController');
 
-router.use(authMiddleware);
+const canRead = [authMiddleware, requireRole('admin', 'gerente', 'funcionario')];
+const canWrite = [authMiddleware, requireRole('admin', 'gerente')];
+const canDelete = [authMiddleware, requireRole('admin', 'gerente')];
 
-router.post('/', postIntents);
-router.get('/', getIntents);
-
-module.exports = router;
+module.exports = function registerIntentRoutes(router, base = '') {
+  router.get(base, ...canRead, getIntents);
+  router.post(base, ...canWrite, postIntents);
+  router.put(`${base}/:id`, ...canWrite, updateIntent);
+  router.delete(`${base}/:id`, ...canDelete, removeIntent);
+};

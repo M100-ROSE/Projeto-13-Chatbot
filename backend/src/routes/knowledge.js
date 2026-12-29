@@ -1,11 +1,19 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { postKnowledge, getKnowledge } = require('../controllers/knowledgeBaseController');
+const { requireRole } = require('../middleware/roles');
+const {
+  postKnowledge,
+  getKnowledge,
+  updateKnowledge,
+  removeKnowledge,
+} = require('../controllers/knowledgeBaseController');
 
-router.use(authMiddleware);
+const canRead = [authMiddleware, requireRole('admin', 'gerente', 'funcionario', 'cliente')];
+const canWrite = [authMiddleware, requireRole('admin', 'gerente', 'funcionario')];
+const canDelete = [authMiddleware, requireRole('admin', 'gerente')];
 
-router.post('/', postKnowledge);
-router.get('/', getKnowledge);
-
-module.exports = router;
+module.exports = function registerKnowledgeRoutes(router, base = '') {
+  router.get(base, ...canRead, getKnowledge);
+  router.post(base, ...canWrite, postKnowledge);
+  router.put(`${base}/:id`, ...canWrite, updateKnowledge);
+  router.delete(`${base}/:id`, ...canDelete, removeKnowledge);
+};

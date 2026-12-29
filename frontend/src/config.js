@@ -1,6 +1,6 @@
 const config = {
   appName: "Chatbot",
-  description: "Chatbot — intenções, respostas e cálculo de precisão.",
+  description: "Chatbot — intenções, conversas, mensagens e base de conhecimento.",
   tagline: "Atendimento automático",
   resource: {
     route: "/intencoes",
@@ -8,21 +8,24 @@ const config = {
     label: "Intenções",
     subtitle: "Intenções de conversa",
     fields: [
-      { name: "nome", label: "Nome", required: true },
-      { name: "padrao", label: "Padrão", required: true },
-      { name: "resposta", label: "Resposta", required: true },
-      { name: "precisao", label: "Precisão", type: "number" }
+      { name: "intent", label: "Intenção", required: true },
+      { name: "description", label: "Descrição" },
+      {
+        name: "examples",
+        label: "Exemplos (separados por vírgula)",
+        type: "list",
+        placeholder: "oi, olá, bom dia"
+      }
     ],
     columns: [
-      { key: "nome", label: "Nome" },
-      { key: "padrao", label: "Padrão" },
-      { key: "resposta", label: "Resposta" },
-      { key: "precisao", label: "Precisão" }
-    ],
-    cards: [
-      { label: "Módulos", value: "3", hint: "Intenções, respostas, treinamento" },
-      { label: "Diferencial", value: "Precisão", hint: "cálculo de precisão de resposta" }
+      { key: "intent", label: "Intenção" },
+      { key: "description", label: "Descrição" },
+      { key: "examples", label: "Exemplos" }
     ]
-  }
+  },
+  dashboardCards: [
+    { label: "Módulos", value: "5", hint: "Intenções, conversas, mensagens, conhecimento e estoque" },
+    { label: "Diferencial", value: "Koa", hint: "API REST com autenticação JWT" }
+  ]
 };
 export default config;

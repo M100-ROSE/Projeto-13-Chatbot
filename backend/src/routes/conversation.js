@@ -1,14 +1,21 @@
-const express = require('express');
-const router = express.Router();
 const authMiddleware = require('../middleware/auth');
-const { getAll, getById, create, update, remove } = require('../controllers/conversationController');
+const { requireRole } = require('../middleware/roles');
+const {
+  getAll,
+  getById,
+  create,
+  update,
+  remove,
+} = require('../controllers/conversationController');
 
-router.use(authMiddleware);
+const canRead = [authMiddleware, requireRole('admin', 'gerente', 'funcionario', 'cliente')];
+const canWrite = [authMiddleware, requireRole('admin', 'gerente', 'funcionario')];
+const canDelete = [authMiddleware, requireRole('admin', 'gerente')];
 
-router.get('/', getAll);
-router.get('/:id', getById);
-router.post('/', create);
-router.put('/:id', update);
-router.delete('/:id', remove);
-
-module.exports = router;
+module.exports = function registerConversationRoutes(router, base = '') {
+  router.get(base, ...canRead, getAll);
+  router.get(`${base}/:id`, ...canRead, getById);
+  router.post(base, ...canWrite, create);
+  router.put(`${base}/:id`, ...canWrite, update);
+  router.delete(`${base}/:id`, ...canDelete, remove);
+};

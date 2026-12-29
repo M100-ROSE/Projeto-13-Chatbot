@@ -1,8 +1,5 @@
-const express = require('express');
-const router = express.Router();
-
-router.get('/', (req, res) => {
-  res.json({ message: 'Endpoint relatorios placeholder' });
-});
-
-module.exports = router;
+module.exports = function registerRelatoriosRoutes(router, base = '') {
+  router.get(base, async (ctx) => {
+    ctx.body = { message: 'Endpoint relatorios placeholder' };
+  });
+};
